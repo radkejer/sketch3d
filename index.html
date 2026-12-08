@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3D Sketching Tool</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #ffffff; font-family: system-ui, sans-serif; }
+  #topbar { position: absolute; top: 0; left: 0; right: 0; height: 36px; background: #f0f0f0; border-bottom: 1px solid #ccc; display: flex; align-items: center; padding: 0 12px; z-index: 20; }
+  #topbar .menu { position: relative; margin-right: 16px; }
+  #topbar button.menu-btn { background: none; border: none; padding: 8px 12px; cursor: pointer; font-size: 14px; }
+  #topbar button.menu-btn:hover { background: #e0e0e0; }
+  #topbar .dropdown { display: none; position: absolute; top: 100%; left: 0; background: white; border: 1px solid #ccc; box-shadow: 0 2px 8px rgba(0,0,0,0.15); min-width: 200px; z-index: 30; }
+  #topbar .dropdown.show { display: block; }
+  #topbar .dropdown button { display: block; width: 100%; text-align: left; padding: 8px 16px; border: none; background: none; cursor: pointer; font-size: 14px; }
+  #topbar .dropdown button:hover { background: #f5f5f5; }
+  #info-dropdown .menu-item { position: relative; }
+  #about-dropdown { display: none; position: absolute; top: -1px; left: calc(100% + 1px); background: white; border: 1px solid #ccc; box-shadow: 0 2px 8px rgba(0,0,0,0.15); padding: 10px 16px; font-size: 14px; color: #222; white-space: nowrap; z-index: 32; }
+  #about-dropdown.show { display: block; }
+  #view-dropdown { padding: 10px 12px 12px; min-width: 220px; box-sizing: border-box; }
+  #view-dropdown .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; font-size: 12px; color: #444; }
+  #view-dropdown .field:last-child { margin-bottom: 0; }
+  #view-dropdown input, #view-dropdown select { font: 13px system-ui, sans-serif; padding: 5px 6px; border: 1px solid #ccc; border-radius: 4px; width: 100%; box-sizing: border-box; background: white; }
+  #view-dropdown .field-check { flex-direction: row; align-items: center; gap: 8px; }
+  #view-dropdown .field-check input { width: auto; margin: 0; }
+  #sidebar { position: absolute; top: 36px; left: 0; width: 140px; height: calc(100% - 36px - 28px); background: #f7f7f7; border-right: 1px solid #ddd; padding: 8px; box-sizing: border-box; overflow-y: auto; z-index: 10; }
+  #sidebar button { width: 100%; margin: 4px 0; padding: 8px; border: 1px solid #ccc; border-radius: 4px; background: white; cursor: pointer; text-align: left; }
+  .panel-gap { margin-top: 14px; }
+  #sidebar button:hover { background: #f0f0f0; }
+  #sidebar button.active { background: #007acc; color: white; border-color: #007acc; }
+  .tool-settings { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e0e0e0; }
+  .tool-field { margin: 8px 0; font-size: 12px; color: #333; }
+  .tool-field label { display: block; margin-bottom: 4px; }
+  .tool-field input[type="range"] { width: 100%; margin: 0; }
+  .tool-field input[type="number"] { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #ccc; border-radius: 4px; font: 13px system-ui, sans-serif; }
+  #draw-color { width: 48px; height: 28px; padding: 2px; border: 1px solid #ccc; background: white; cursor: pointer; }
+  #statusbar { position: absolute; bottom: 0; left: 0; right: 0; height: 28px; background: #f0f0f0; border-top: 1px solid #ccc; padding: 0 12px; display: flex; align-items: center; font-size: 13px; z-index: 10; }
+  #view-gizmo { position: absolute; right: 12px; bottom: 40px; width: 128px; height: 128px; z-index: 15; border-radius: 12px; background: rgba(255,255,255,0.78); border: 1px solid rgba(0,0,0,0.08); box-shadow: 0 1px 4px rgba(0,0,0,0.12); cursor: pointer; }
+  #view-gizmo canvas { display: block; border-radius: 12px; }
+  #plane-menu { position: relative; }
+  #plane-dropdown { display: none; background: #fff; border: 1px solid #ccc; box-shadow: 0 2px 8px rgba(0,0,0,0.15); z-index: 50; padding: 4px 0; }
+  #plane-dropdown.show { display: block; }
+  #plane-dropdown button { display: block; width: 100%; margin: 0; padding: 8px 12px; border: none; border-radius: 0; background: #fff; color: #222; text-align: left; font: 14px system-ui, sans-serif; cursor: pointer; box-sizing: border-box; }
+  #plane-dropdown button:hover { background: #f0f0f0; color: #222; }
+  #plane-hint { font-size: 12px; color: #666; margin-top: 6px; line-height: 1.4; }
+  #help-dialog { display: none; position: absolute; top: 52px; left: 160px; width: 320px; background: #fff; border: 1px solid #ccc; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.18); z-index: 25; }
+  #help-dialog.show { display: block; }
+  #help-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 8px 12px; background: #f0f0f0; border-bottom: 1px solid #ccc; border-radius: 6px 6px 0 0; cursor: move; user-select: none; font-size: 14px; }
+  #help-dialog .dialog-close { border: none; background: none; cursor: pointer; font-size: 18px; line-height: 1; padding: 0 4px; color: #444; }
+  #help-dialog .dialog-close:hover { color: #000; }
+  #help-dialog .body { padding: 12px; font-size: 13px; line-height: 1.45; color: #333; }
+</style>
+</head>
+<body>
+<div id="topbar">
+  <div class="menu">
+    <button class="menu-btn" onclick="toggleFileMenu()">File ▾</button>
+    <div id="file-dropdown" class="dropdown">
+      <button onclick="document.getElementById('csvInput').click(); toggleFileMenu()">Import CSV (XYZ Points)</button>
+      <button onclick="document.getElementById('dxfInput').click(); toggleFileMenu()">Import DXF</button>
+      <button onclick="exportGLTF(); toggleFileMenu()">Export GLTF</button>
+      <button onclick="exportDXF(); toggleFileMenu()">Export DXF</button>
+    </div>
+  </div>
+  <div class="menu">
+    <button class="menu-btn" onclick="toggleViewMenu()">View ▾</button>
+    <div id="view-dropdown" class="dropdown">
+      <label class="field field-check" title="Turn off for a perspective view">
+        <input id="ortho-view" type="checkbox" checked>
+        Orthogonal view
+      </label>
+      <label class="field">Grid Tic Size
+        <input id="tic-interval" type="number" min="0.5" step="0.5" value="5">
+      </label>
+      <label class="field">No. of Tics
+        <input id="num-tics" type="number" min="2" max="40" step="1" value="10">
+      </label>
+      <label class="field">Units
+        <select id="units-select">
+          <option value="m" selected>m</option>
+          <option value="mm">mm</option>
+          <option value="cm">cm</option>
+          <option value="ft">ft</option>
+          <option value="in">in</option>
+        </select>
+      </label>
+    </div>
+  </div>
+  <div class="menu">
+    <button class="menu-btn" onclick="toggleInfoMenu()">Info ▾</button>
+    <div id="info-dropdown" class="dropdown">
+      <div class="menu-item">
+        <button type="button" onclick="toggleAbout()">About ▸</button>
+        <div id="about-dropdown">Product of Radker</div>
+      </div>
+      <button type="button" onclick="toggleHelp()">Help</button>
+    </div>
+  </div>
+</div>
+
+<div id="sidebar">
+  <button id="btn-select" class="active" onclick="setTool('select')">Select</button>
+  <button id="btn-point" onclick="setTool('point')">Point</button>
+  <button id="btn-line" onclick="setTool('line')">Line</button>
+  <button id="btn-spline" onclick="setTool('spline')">Spline</button>
+  <button id="btn-polygon" onclick="setTool('polygon')">Polygon</button>
+  <button id="btn-rectangle" onclick="setTool('rectangle')">Rectangle</button>
+  <button id="btn-circle" onclick="setTool('circle')">Circle</button>
+
+  <div class="tool-settings">
+    <div class="tool-field">
+      <label for="point-size">Point Size <span id="point-size-val">3</span> px</label>
+      <input id="point-size" type="range" min="1" max="24" step="1" value="3">
+    </div>
+    <div class="tool-field">
+      <label for="draw-color">Drawing Color</label>
+      <input id="draw-color" type="color" value="#0066ff">
+    </div>
+    <div class="tool-field">
+      <label for="draw-opacity">Opacity <span id="opacity-val">100%</span></label>
+      <input id="draw-opacity" type="range" min="0" max="1" step="0.05" value="1">
+    </div>
+    <div class="tool-field">
+      <label for="snap-size">Snap Size (<span id="snap-unit">m</span>)</label>
+      <input id="snap-size" type="number" min="0" step="0.001" value="0.01">
+    </div>
+  </div>
+
+  <div id="plane-menu" class="panel-gap">
+    <button id="btn-plane" type="button" onclick="togglePlaneMenu()">Set Work Plane ▾</button>
+    <div id="plane-dropdown">
+      <button type="button" onclick="setStandardWorkPlane('XY')">XY Plane</button>
+      <button type="button" onclick="setStandardWorkPlane('XZ')">XZ Plane</button>
+      <button type="button" onclick="setStandardWorkPlane('YZ')">YZ Plane</button>
+      <button type="button" onclick="beginPlanePick('points')">Pick 3 Points</button>
+      <button type="button" onclick="beginPlanePick('lines')">Pick 2 Lines</button>
+      <button type="button" onclick="beginPlanePick('linePoint')">Pick Line and Point</button>
+    </div>
+  </div>
+  <div id="plane-hint">XY plane through the origin.</div>
+
+  <div class="panel-gap">
+  <button onclick="document.getElementById('imageUpload').click()">Upload Image</button>
+  </div>
+</div>
+
+<div id="help-dialog" role="dialog" aria-modal="false" aria-labelledby="help-title">
+  <header>
+    <span id="help-title">Help</span>
+    <button type="button" class="dialog-close" onclick="toggleHelp()" aria-label="Close">×</button>
+  </header>
+  <div class="body">
+    Middle mouse = orbit · Right mouse = pan<br>
+    Wheel = zoom · T/R/S = transform<br>
+    Delete = remove · Gray = in-progress shape<br>
+    Polygon: click points, click the start to close<br>
+    Rectangle: drag corner to corner<br>
+    Circle: drag from center to the edge<br>
+    Lower right: click X, Y, or Z to set the view
+  </div>
+</div>
+
+<div id="statusbar">Mouse: X: 0.00  Y: 0.00  Z: 0.00 m</div>
+<div id="view-gizmo" title="Click X, Y, or Z to look along that axis"></div>
+
+<input type="file" id="csvInput" accept=".csv,.txt" style="display:none">
+<input type="file" id="dxfInput" accept=".dxf,application/dxf" style="display:none">
+<input type="file" id="imageUpload" accept="image/*" style="display:none">
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/TransformControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/exporters/GLTFExporter.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/lines/LineSegmentsGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/lines/LineGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/lines/LineMaterial.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/lines/LineSegments2.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/lines/Line2.js"></script>
+
+<script>
+let scene, camera, renderer, orbitControls, transformControls, raycaster;
+let viewGizmoScene, viewGizmoCamera, viewGizmoRenderer, viewGizmoGroup;
+let viewPickables = [];
+let viewGizmoHover = null;
+let viewTween = null;
+let currentTool = 'select';
+let points = [], lines = [], curves = [], images = [];
+let polygons = [], rectangles = [], circles = [];
+let tempPoints = [], tempLine = null, previewLine = null;
+let shapeDrag = null;
+let selected = [];
+let workPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+let workPlaneMesh = null, workPlaneGrid = null;
+let definingPlane = false;
+let planePickMode = null;
+let planeCandidates = { points: [], lines: [] };
+const WORK_PLANE_FILL_OPACITY = 0.2;
+let highlightedLinePoints = [];
+let axesGroup = new THREE.Group();
+let hoveredPoint = null;
+let snapTarget = null;
+let pointTexture = null;
+let lastStatusPos = new THREE.Vector3();
+let refreshingUI = false;
+const clock = new THREE.Clock();
+const _toCam = new THREE.Vector3();
+const _camBack = new THREE.Vector3();
+const _hitPos = new THREE.Vector3();
+const _slerpEnd = new THREE.Quaternion();
+
+const BLUE = 0x0066ff;
+const GREEN = 0x00cc44;
+const HOVER_COLOR = 0x66aaff;
+const SNAP_COLOR = 0xffaa00;
+const PREVIEW_COLOR = 0xaaaaaa;
+
+const unitFactors = { m: 1, mm: 0.001, cm: 0.01, ft: 0.3048, in: 0.0254 };
+const unitLabels = { m: 'm', mm: 'mm', cm: 'cm', ft: 'ft', in: 'in' };
+
+const settings = {
+  ticInterval: 5,
+  numTics: 10,
+  minPointPixels: 3,
+  drawingColor: '#0066ff',
+  opacity: 1,
+  units: 'm',
+  snapSize: 0.01,
+  orthogonal: true
+};
+const PERSPECTIVE_FOV = 60;
+
+function init() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe0ecff);
+
+  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 2000);
+  // XY work plane at the origin, seen from the +Z axis (X right, Y up).
+  // Frustum matches the old 60° perspective view at this distance.
+  camera.position.set(0, 0, 100);
+  camera.up.set(0, 1, 0);
+  setOrthoFrustum(camera, 2 * Math.tan(THREE.MathUtils.degToRad(PERSPECTIVE_FOV / 2)) * 100);
+  camera.lookAt(0, 0, 0);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(window.devicePixelRatio);
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.3);
+  dir.position.set(50, 80, 40);
+  scene.add(dir);
+
+  scene.add(axesGroup);
+  updateAxes();
+
+  adoptWorkPlaneUp();
+
+  transformControls = new THREE.TransformControls(camera, renderer.domElement);
+  transformControls.size = 0.85;
+  scene.add(transformControls);
+  transformControls.addEventListener('dragging-changed', e => orbitControls.enabled = !e.value);
+  transformControls.addEventListener('objectChange', () => {
+    updateDependents();
+    if (transformControls.object && transformControls.object.userData.type === 'image' && transformControls.mode === 'scale') {
+      const s = transformControls.object.scale;
+      const avg = (s.x + s.y) / 2;
+      s.x = s.y = avg;
+      s.z = 1;
+    }
+  });
+
+  raycaster = new THREE.Raycaster();
+  createViewGizmo();
+  updateWorkPlaneVisual();
+  bindSettingsUI();
+  bindHelpDialog();
+
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  renderer.domElement.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+  renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('resize', onResize);
+  document.getElementById('csvInput').addEventListener('change', handleCSV);
+  document.getElementById('dxfInput').addEventListener('change', handleDXF);
+  document.getElementById('imageUpload').addEventListener('change', handleImage);
+
+  animate();
+}
+
+function viewHeightAtTarget() {
+  const target = orbitControls ? orbitControls.target : new THREE.Vector3();
+  if (camera.isOrthographicCamera) return (camera.top - camera.bottom) / camera.zoom;
+  const dist = Math.max(camera.position.distanceTo(target), 0.01);
+  return 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
+}
+
+function setOrthoFrustum(cam, height) {
+  const aspect = window.innerWidth / window.innerHeight;
+  const h = Math.max(height, 0.01);
+  const w = h * aspect;
+  cam.left = -w / 2;
+  cam.right = w / 2;
+  cam.top = h / 2;
+  cam.bottom = -h / 2;
+  cam.near = 0.1;
+  cam.far = 2000;
+  cam.updateProjectionMatrix();
+}
+
+function setOrthogonal(enabled) {
+  if (!camera || !!camera.isOrthographicCamera === !!enabled) {
+    settings.orthogonal = !!enabled;
+    return;
+  }
+  const target = orbitControls ? orbitControls.target.clone() : new THREE.Vector3();
+  const up = camera.up.clone();
+  const height = viewHeightAtTarget();
+  const offset = camera.position.clone().sub(target);
+  const dir = offset.clone();
+  if (dir.lengthSq() < 1e-8) dir.set(0, 0, 1);
+  else dir.normalize();
+  let next;
+  if (enabled) {
+    next = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 2000);
+    next.position.copy(target).add(offset);
+    next.up.copy(up);
+    next.zoom = 1;
+    setOrthoFrustum(next, height);
+    next.lookAt(target);
+  } else {
+    const dist = height / (2 * Math.tan(THREE.MathUtils.degToRad(PERSPECTIVE_FOV) / 2));
+    next = new THREE.PerspectiveCamera(PERSPECTIVE_FOV, window.innerWidth / window.innerHeight, 0.1, 2000);
+    next.position.copy(target).addScaledVector(dir, dist);
+    next.up.copy(up);
+    next.lookAt(target);
+  }
+  camera = next;
+  settings.orthogonal = !!enabled;
+  if (transformControls) transformControls.camera = camera;
+  createOrbitControls();
+}
+
+function createOrbitControls() {
+  viewTween = null;
+  const target = orbitControls ? orbitControls.target.clone() : new THREE.Vector3();
+  if (orbitControls) orbitControls.dispose();
+
+  orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+  orbitControls.enableDamping = true;
+  orbitControls.mouseButtons = {
+    LEFT: null,
+    MIDDLE: THREE.MOUSE.ROTATE,
+    RIGHT: THREE.MOUSE.PAN
+  };
+  orbitControls.target.copy(target);
+  orbitControls.update();
+}
+
+// OrbitControls bakes camera.up in when it is created. Use the work-plane
+// normal so orbit stays perpendicular to the plane, unless the camera is
+// looking along that normal (the default +Z view), which needs a perpendicular up.
+function viewDirectionUp(dir) {
+  const d = dir.clone().normalize();
+  const normal = workPlane.normal.clone().normalize();
+  if (Math.abs(d.dot(normal)) <= 0.85) return normal;
+  const options = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0)];
+  for (const opt of options) {
+    if (Math.abs(d.dot(opt)) < 0.85) return opt.clone();
+  }
+  return new THREE.Vector3(0, 1, 0);
+}
+
+function adoptWorkPlaneUp() {
+  const target = orbitControls ? orbitControls.target.clone() : new THREE.Vector3();
+  const offset = camera.position.clone().sub(target);
+  const dir = offset.lengthSq() > 1e-8 ? offset.normalize() : new THREE.Vector3(0, 0, 1);
+  camera.up.copy(viewDirectionUp(dir));
+  camera.lookAt(target);
+  createOrbitControls();
+}
+
+function lookOntoWorkPlane() {
+  const normal = workPlane.normal.clone().normalize();
+  const target = orbitControls ? orbitControls.target.clone() : new THREE.Vector3();
+  const onPlane = new THREE.Vector3();
+  workPlane.projectPoint(target, onPlane);
+  if (orbitControls) orbitControls.target.copy(onPlane);
+  const toCamera = camera.position.clone().sub(onPlane);
+  if (toCamera.dot(normal) < 0) normal.negate();
+  animateToView(normal);
+}
+
+function animateToView(direction) {
+  const dir = direction.clone().normalize();
+  const target = orbitControls ? orbitControls.target.clone() : new THREE.Vector3();
+  const dist = Math.max(camera.position.distanceTo(target), 5);
+  const endUp = viewDirectionUp(dir);
+  const endPos = target.clone().addScaledVector(dir, dist);
+  // A camera, not a plain object: cameras look down local -Z, so local +Z
+  // points from the target back to the camera.
+  const holder = new THREE.PerspectiveCamera();
+  holder.position.copy(endPos);
+  holder.up.copy(endUp);
+  holder.lookAt(target);
+  viewTween = {
+    startPos: camera.position.clone(),
+    endPos,
+    startQuat: camera.quaternion.clone(),
+    endQuat: holder.quaternion.clone(),
+    endUp,
+    target,
+    radius: dist,
+    t: 0
+  };
+  if (orbitControls) orbitControls.enabled = false;
+}
+
+function stepViewTween(dt) {
+  if (!viewTween) return;
+  viewTween.t += dt / 0.45;
+  const t = Math.min(1, viewTween.t);
+  const s = t * t * (3 - 2 * t);
+  // Arc on a sphere so opposite views don't fly through the target.
+  _slerpEnd.copy(viewTween.endQuat);
+  camera.quaternion.copy(viewTween.startQuat).slerp(_slerpEnd, s);
+  _camBack.set(0, 0, 1).applyQuaternion(camera.quaternion);
+  camera.position.copy(viewTween.target).addScaledVector(_camBack, viewTween.radius);
+  if (t < 1) return;
+  const endUp = viewTween.endUp;
+  const target = viewTween.target;
+  camera.up.copy(endUp);
+  camera.lookAt(target);
+  if (orbitControls) orbitControls.target.copy(target);
+  createOrbitControls();
+}
+
+function bindSettingsUI() {
+  const tic = document.getElementById('tic-interval');
+  const nTics = document.getElementById('num-tics');
+  const units = document.getElementById('units-select');
+  tic.addEventListener('input', () => {
+    const v = parseFloat(tic.value);
+    if (!isFinite(v) || v <= 0) return;
+    settings.ticInterval = v;
+    updateAxes();
+  });
+  nTics.addEventListener('input', () => {
+    const v = parseInt(nTics.value, 10);
+    if (!isFinite(v) || v < 2) return;
+    settings.numTics = v;
+    updateAxes();
+  });
+  units.addEventListener('change', () => {
+    settings.units = units.value;
+    refreshSnapField();
+    updateStatusBar();
+  });
+  document.getElementById('ortho-view').addEventListener('change', (e) => {
+    setOrthogonal(e.target.checked);
+  });
+
+  document.getElementById('point-size').addEventListener('input', (e) => {
+    if (refreshingUI) return;
+    settings.minPointPixels = parseFloat(e.target.value);
+    document.getElementById('point-size-val').textContent = String(settings.minPointPixels);
+    applyActiveStyle({ pointSize: settings.minPointPixels });
+  });
+  document.getElementById('draw-color').addEventListener('input', (e) => {
+    if (refreshingUI) return;
+    settings.drawingColor = e.target.value;
+    applyActiveStyle({ color: settings.drawingColor });
+  });
+  document.getElementById('draw-opacity').addEventListener('input', (e) => {
+    if (refreshingUI) return;
+    settings.opacity = parseFloat(e.target.value);
+    document.getElementById('opacity-val').textContent = Math.round(settings.opacity * 100) + '%';
+    applyActiveStyle({ opacity: settings.opacity });
+  });
+  document.getElementById('snap-size').addEventListener('input', (e) => {
+    if (refreshingUI) return;
+    const display = parseFloat(e.target.value);
+    if (!isFinite(display) || display < 0) return;
+    settings.snapSize = display * getUnitFactor();
+  });
+
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#topbar .menu')) closeMenus();
+    if (!e.target.closest('#plane-menu') && !e.target.closest('#plane-dropdown')) closePlaneMenu();
+  });
+  refreshSnapField();
+  updateStatusBar(lastStatusPos);
+}
+
+function refreshSnapField() {
+  const input = document.getElementById('snap-size');
+  const display = settings.snapSize / getUnitFactor();
+  refreshingUI = true;
+  input.value = String(Number(display.toFixed(6)));
+  document.getElementById('snap-unit').textContent = unitLabels[settings.units] || 'm';
+  const steps = { m: '0.001', mm: '0.5', cm: '0.1', ft: '0.01', in: '0.01' };
+  input.step = steps[settings.units] || '0.001';
+  refreshingUI = false;
+}
+
+function activeDrawStyle() {
+  const colorEl = document.getElementById('draw-color');
+  const opacityEl = document.getElementById('draw-opacity');
+  const sizeEl = document.getElementById('point-size');
+  const opacity = opacityEl ? parseFloat(opacityEl.value) : settings.opacity;
+  const pointSize = sizeEl ? parseFloat(sizeEl.value) : settings.minPointPixels;
+  return {
+    color: colorEl ? colorEl.value : settings.drawingColor,
+    opacity: isFinite(opacity) ? opacity : settings.opacity,
+    pointSize: isFinite(pointSize) ? pointSize : settings.minPointPixels
+  };
+}
+
+function styleSource() {
+  if (definingPlane || selected.length === 0) return null;
+  return selected[selected.length - 1];
+}
+
+function refreshStyleControls() {
+  const src = styleSource();
+  const color = src && src.userData.color ? src.userData.color : settings.drawingColor;
+  const opacity = src && src.userData.opacity !== undefined ? src.userData.opacity : settings.opacity;
+  const pointSize = src && src.userData.pointPixels
+    ? src.userData.pointPixels
+    : settings.minPointPixels;
+  refreshingUI = true;
+  document.getElementById('draw-color').value = color;
+  document.getElementById('draw-opacity').value = String(opacity);
+  document.getElementById('opacity-val').textContent = Math.round(opacity * 100) + '%';
+  document.getElementById('point-size').value = String(pointSize);
+  document.getElementById('point-size-val').textContent = String(pointSize);
+  refreshingUI = false;
+}
+
+function styleMaterial(material, color, opacity) {
+  if (!material) return;
+  if (color) material.color.set(color);
+  if (opacity !== undefined) {
+    material.opacity = opacity;
+    material.transparent = true;
+    material.depthWrite = opacity >= 0.999 && material.depthTest !== false;
+  }
+  material.needsUpdate = true;
+}
+
+function applyStyleToObject(obj, change) {
+  if (!obj || !obj.userData || !obj.userData.type || obj.userData.lockedStyle) return;
+  if (change.color !== undefined && obj.material && obj.material.color) {
+    const c = new THREE.Color(change.color);
+    obj.userData.originalColor = c.getHex();
+    obj.userData.color = '#' + c.getHexString();
+    const highlightOnly = obj.userData.highlighted && !selected.includes(obj);
+    if (!highlightOnly) obj.material.color.copy(c);
+  }
+  if (change.opacity !== undefined && obj.material) {
+    obj.userData.opacity = change.opacity;
+    styleMaterial(obj.material, null, change.opacity);
+    if (obj.userData.type === 'image') obj.material.depthWrite = false;
+  }
+  if (change.pointSize !== undefined && (obj.userData.type === 'point' || isStrokeType(obj.userData.type))) {
+    obj.userData.pointPixels = change.pointSize;
+    if (obj.userData.type === 'point') updatePointScale(obj, pointScaleMultiplier(obj));
+    if (obj.material && obj.material.linewidth !== undefined) obj.material.linewidth = change.pointSize;
+    (obj.userData.points || []).forEach(pt => {
+      if (!pt || !pt.userData) return;
+      pt.userData.pointPixels = change.pointSize;
+      updatePointScale(pt, pointScaleMultiplier(pt));
+    });
+  }
+}
+
+function applyActiveStyle(change) {
+  selected.forEach(obj => applyStyleToObject(obj, change));
+  tempPoints.forEach(pt => {
+    if (pt && pt.userData && pt.userData.freeStanding === false) applyStyleToObject(pt, change);
+  });
+  if (tempLine && (change.color !== undefined || change.opacity !== undefined || change.pointSize !== undefined)) updateTempLine();
+}
+
+function getUnitFactor() {
+  return unitFactors[settings.units] || 1;
+}
+
+function formatCoord(val) {
+  const factor = getUnitFactor();
+  const display = val / factor;
+  return display.toFixed(settings.units === 'mm' || settings.units === 'in' ? 1 : 2);
+}
+
+function workPlaneFrame() {
+  const normal = workPlane.normal.clone().normalize();
+  const origin = normal.clone().multiplyScalar(-workPlane.constant);
+  let tangent = new THREE.Vector3(1, 0, 0);
+  if (Math.abs(normal.dot(tangent)) > 0.9) tangent.set(0, 1, 0);
+  const u = new THREE.Vector3().crossVectors(tangent, normal).normalize();
+  const v = new THREE.Vector3().crossVectors(normal, u).normalize();
+  return { origin, normal, u, v };
+}
+
+function snapToGrid(pos) {
+  const snap = settings.snapSize;
+  if (snap <= 0) return pos;
+  const { origin, u, v } = workPlaneFrame();
+  const rel = pos.clone().sub(origin);
+  const su = Math.round(rel.dot(u) / snap) * snap;
+  const sv = Math.round(rel.dot(v) / snap) * snap;
+  return origin.clone().addScaledVector(u, su).addScaledVector(v, sv);
+}
+
+function updateAxes() {
+  while (axesGroup.children.length) axesGroup.remove(axesGroup.children[0]);
+  const extent = settings.numTics * settings.ticInterval;
+  const tickLen = settings.ticInterval * 0.18;
+
+  axesGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-extent, 0, 0), new THREE.Vector3(extent, 0, 0)]),
+    new THREE.LineBasicMaterial({ color: 0xff0000 })
+  ));
+  axesGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -extent, 0), new THREE.Vector3(0, extent, 0)]),
+    new THREE.LineBasicMaterial({ color: 0x00aa00 })
+  ));
+  axesGroup.add(new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -extent), new THREE.Vector3(0, 0, extent)]),
+    new THREE.LineBasicMaterial({ color: 0x0000ff })
+  ));
+
+  for (let i = -settings.numTics; i <= settings.numTics; i++) {
+    if (i === 0) continue;
+    const d = i * settings.ticInterval;
+    axesGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(d, -tickLen, 0), new THREE.Vector3(d, tickLen, 0)]),
+      new THREE.LineBasicMaterial({ color: 0xff0000 })
+    ));
+    axesGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-tickLen, d, 0), new THREE.Vector3(tickLen, d, 0)]),
+      new THREE.LineBasicMaterial({ color: 0x00aa00 })
+    ));
+    axesGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-tickLen, 0, d), new THREE.Vector3(tickLen, 0, d)]),
+      new THREE.LineBasicMaterial({ color: 0x0000ff })
+    ));
+  }
+  updateWorkPlaneVisual();
+}
+
+function getPointTexture() {
+  if (pointTexture) return pointTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64; canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(4, 4, 56, 56);
+  pointTexture = new THREE.CanvasTexture(canvas);
+  return pointTexture;
+}
+
+function createPoint(pos, freeStanding = true) {
+  const style = activeDrawStyle();
+  const color = new THREE.Color(style.color);
+  const mat = new THREE.SpriteMaterial({
+    map: getPointTexture(),
+    color,
+    transparent: true,
+    opacity: style.opacity,
+    depthTest: false,
+    depthWrite: false
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.position.copy(pos);
+  sprite.userData = {
+    type: 'point',
+    originalColor: color.getHex(),
+    color: '#' + color.getHexString(),
+    opacity: style.opacity,
+    pointPixels: style.pointSize,
+    freeStanding
+  };
+  sprite.visible = freeStanding;
+  sprite.renderOrder = 3;
+  scene.add(sprite);
+  points.push({ mesh: sprite, freeStanding });
+  updatePointScale(sprite);
+  return sprite;
+}
+
+function pointScaleMultiplier(mesh) {
+  if (mesh.userData.highlighted) return 3;
+  if (mesh === snapTarget) return 1.45;
+  if (mesh === hoveredPoint && !selected.includes(mesh)) return 1.25;
+  if (selected.includes(mesh)) return 1.3;
+  return 1;
+}
+
+function worldPerPixel(worldPos) {
+  const height = Math.max(renderer.domElement.clientHeight, 1);
+  if (camera.isOrthographicCamera) return ((camera.top - camera.bottom) / camera.zoom) / height;
+  const dist = camera.position.distanceTo(worldPos);
+  const vFOV = THREE.MathUtils.degToRad(camera.fov);
+  return 2 * Math.tan(vFOV / 2) * dist / height;
+}
+
+function updatePointScale(sprite, multiplier = 1) {
+  if (!sprite || !sprite.visible) return;
+  const pixels = sprite.userData.pointPixels || settings.minPointPixels;
+  sprite.scale.setScalar(worldPerPixel(sprite.position) * pixels * multiplier);
+}
+
+function restorePointAppearance(pt) {
+  if (!pt || !pt.material) return;
+  if (pt.userData.highlighted) pt.material.color.setHex(GREEN);
+  else if (pt.userData.originalColor !== undefined) pt.material.color.setHex(pt.userData.originalColor);
+  updatePointScale(pt, pointScaleMultiplier(pt));
+}
+
+function findSnapPoint(worldPos, maxDist = 2, ignore) {
+  let closest = null, minDist = maxDist;
+  for (const p of points) {
+    if (!p.mesh.visible) continue;
+    if (ignore && ignore.has(p.mesh)) continue;
+    const d = p.mesh.position.distanceTo(worldPos);
+    if (d < minDist) { minDist = d; closest = p.mesh; }
+  }
+  return closest;
+}
+
+function draftPointSet() {
+  return new Set(tempPoints);
+}
+
+function isStrokeType(type) {
+  return type === 'line' || type === 'spline' || type === 'polygon' || type === 'rectangle' || type === 'circle';
+}
+
+function onPointerDown(e) {
+  if (transformControls.dragging || e.button === 1) return;
+  const isRight = e.button === 2;
+  const raw = getIntersection(e.clientX, e.clientY);
+
+  if (currentTool === 'select' || definingPlane) {
+    handleSelect(e);
+    return;
+  }
+  if (!raw || shapeDrag) return;
+  let pos = snapToGrid(raw);
+
+  if (currentTool === 'line' || currentTool === 'spline') {
+    const snap = findSnapPoint(pos);
+    if (snap) pos = snap.position.clone();
+  }
+
+  if (currentTool === 'point' && e.button === 0) createPoint(pos, true);
+
+  if ((currentTool === 'line' || currentTool === 'spline') && e.button === 0) {
+    let ptMesh = findSnapPoint(pos);
+    if (!ptMesh) ptMesh = createPoint(pos, false);
+    tempPoints.push(ptMesh);
+    updateTempLine();
+    updatePreviewLine(null);
+  }
+  if ((currentTool === 'line' || currentTool === 'spline') && isRight && tempPoints.length >= 2) {
+    finishGeometry();
+    updatePreviewLine(null);
+  }
+
+  if (currentTool === 'polygon' && e.button === 0) {
+    if (polygonCanClose(raw, pos)) {
+      finishPolygon();
+      updatePreviewLine(null);
+      return;
+    }
+    const snap = findSnapPoint(pos, 2, draftPointSet());
+    if (snap) pos = snap.position.clone();
+    const ptMesh = snap || createPoint(pos, false);
+    ptMesh.visible = true;
+    tempPoints.push(ptMesh);
+    updateTempLine();
+    updatePreviewLine(null);
+    return;
+  }
+
+  if ((currentTool === 'rectangle' || currentTool === 'circle') && e.button === 0) {
+    const snap = findSnapPoint(pos);
+    if (snap) pos = snap.position.clone();
+    shapeDrag = { tool: currentTool, origin: pos.clone(), pointerId: e.pointerId };
+    try {
+      if (renderer.domElement.setPointerCapture && e.pointerId != null) {
+        renderer.domElement.setPointerCapture(e.pointerId);
+      }
+    } catch (err) {}
+    updatePreviewStroke(null);
+  }
+}
+
+function onPointerUp(e) {
+  if (!shapeDrag) return;
+  if (e.type !== 'pointercancel' && e.button !== 0) return;
+  const tool = shapeDrag.tool;
+  const origin = shapeDrag.origin;
+  shapeDrag = null;
+  if (e.type === 'pointercancel' || tool !== currentTool) {
+    updatePreviewStroke(null);
+    return;
+  }
+  const raw = getIntersection(e.clientX, e.clientY);
+  if (!raw) {
+    updatePreviewStroke(null);
+    return;
+  }
+  let pos = snapToGrid(raw);
+  const near = findSnapPoint(pos, settings.snapSize > 0 ? settings.snapSize : 0);
+  if (near) pos = near.position.clone();
+  if (tool === 'rectangle') commitRectangle(origin, pos);
+  else commitCircle(origin, pos);
+  updatePreviewStroke(null);
+}
+
+function handleSelect(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1
+  );
+  raycaster.setFromCamera(mouse, camera);
+
+  const pointMeshes = points.map(p => p.mesh).filter(m => m.visible);
+  const strokes = sketchStrokes();
+  let hits = raycaster.intersectObjects(pointMeshes, false);
+  if (hits.length === 0) hits = raycaster.intersectObjects(strokes, false);
+  if (hits.length === 0) hits = raycaster.intersectObjects(images, false);
+
+  if (definingPlane) hits = planePickHits();
+
+  if (hits.length) {
+    const obj = hits[0].object;
+    if (!e.shiftKey && !definingPlane) clearSelection();
+
+    if (definingPlane) {
+      collectPlaneCandidate(obj);
+    } else if (isStrokeType(obj.userData.type)) {
+      clearSelection();
+      highlightLineVertices(obj);
+    } else {
+      toggleSelect(obj);
+      if (selected.length === 1 && (obj.userData.type === 'point' || obj.userData.type === 'image')) {
+        transformControls.attach(selected[0]);
+      } else {
+        transformControls.detach();
+      }
+    }
+  } else if (!e.shiftKey && !definingPlane) {
+    clearSelection();
+    transformControls.detach();
+  }
+}
+
+function highlightLineVertices(lineOrSpline) {
+  clearHighlightedVertices();
+  const verts = lineOrSpline.userData.points || [];
+  verts.forEach(pt => {
+    pt.visible = true;
+    if (pt.material) pt.material.color.setHex(GREEN);
+    pt.userData.highlighted = true;
+    highlightedLinePoints.push(pt);
+    updatePointScale(pt, 3);
+  });
+  selected.push(lineOrSpline);
+  refreshStyleControls();
+}
+
+function clearHighlightedVertices() {
+  highlightedLinePoints.forEach(pt => {
+    if (!pt.userData.freeStanding) pt.visible = false;
+    if (pt.material && pt.userData.originalColor) pt.material.color.setHex(pt.userData.originalColor);
+    pt.userData.highlighted = false;
+    updatePointScale(pt, 1);
+  });
+  highlightedLinePoints = [];
+}
+
+function planePickHits() {
+  const pointMeshes = points.map(p => p.mesh).filter(m => m.visible);
+  const lineMeshes = [...lines.map(l => l.line), ...curves.map(c => c.spline)];
+  if (planePickMode === 'points') return raycaster.intersectObjects(pointMeshes, false);
+  if (planePickMode === 'lines') return raycaster.intersectObjects(lineMeshes, false);
+  const pointHits = raycaster.intersectObjects(pointMeshes, false);
+  const lineHits = raycaster.intersectObjects(lineMeshes, false);
+  const needPoint = planeCandidates.points.length < 1;
+  const needLine = planeCandidates.lines.length < 1;
+  if (needPoint && !needLine) return pointHits;
+  if (needLine && !needPoint) return lineHits;
+  return pointHits.length ? pointHits : lineHits;
+}
+
+function markPlaneCandidate(obj) {
+  if (obj.material) obj.material.color.setHex(0xffaa00);
+}
+
+function collectPlaneCandidate(obj) {
+  const type = obj.userData.type;
+  const isLine = type === 'line' || type === 'spline';
+  if (planePickMode === 'points' && type === 'point' && !planeCandidates.points.includes(obj)) {
+    planeCandidates.points.push(obj);
+    markPlaneCandidate(obj);
+  } else if (planePickMode === 'lines' && isLine && !planeCandidates.lines.includes(obj)) {
+    planeCandidates.lines.push(obj);
+    markPlaneCandidate(obj);
+  } else if (planePickMode === 'linePoint') {
+    if (type === 'point' && planeCandidates.points.length < 1 && !planeCandidates.points.includes(obj)) {
+      planeCandidates.points.push(obj);
+      markPlaneCandidate(obj);
+    } else if (isLine && planeCandidates.lines.length < 1 && !planeCandidates.lines.includes(obj)) {
+      planeCandidates.lines.push(obj);
+      markPlaneCandidate(obj);
+    }
+  }
+  document.getElementById('plane-hint').textContent = planePickHint();
+  tryDefinePlaneFromCandidates();
+}
+
+function planeFromThreePoints(p1, p2, p3) {
+  const normal = new THREE.Vector3().subVectors(p2, p1).cross(new THREE.Vector3().subVectors(p3, p1));
+  if (normal.lengthSq() < 1e-8) return null;
+  normal.normalize();
+  return { normal, point: p1 };
+}
+
+function tryDefinePlaneFromCandidates() {
+  const pts = planeCandidates.points;
+  const lns = planeCandidates.lines;
+  let defined = null;
+  const ready = (planePickMode === 'points' && pts.length >= 3)
+    || (planePickMode === 'lines' && lns.length >= 2)
+    || (planePickMode === 'linePoint' && lns.length >= 1 && pts.length >= 1);
+  if (!ready) return;
+
+  if (planePickMode === 'points') {
+    defined = planeFromThreePoints(pts[0].position, pts[1].position, pts[2].position);
+  } else if (planePickMode === 'lines') {
+    const a = lns[0].userData.points || [];
+    const b = lns[1].userData.points || [];
+    if (a.length >= 2 && b.length >= 2) defined = planeFromThreePoints(a[0].position, a[1].position, b[0].position);
+  } else if (planePickMode === 'linePoint') {
+    const linePts = lns[0].userData.points || [];
+    if (linePts.length >= 2) defined = planeFromThreePoints(linePts[0].position, linePts[1].position, pts[0].position);
+  }
+
+  if (!defined) {
+    restorePlaneCandidates();
+    planeCandidates = { points: [], lines: [] };
+    document.getElementById('plane-hint').textContent = 'Those picks do not define a plane. ' + planePickHint();
+    return;
+  }
+  workPlane.setFromNormalAndCoplanarPoint(defined.normal, defined.point);
+  updateWorkPlaneVisual();
+  lookOntoWorkPlane();
+  finishDefineWorkPlane(true);
+}
+
+function restorePlaneCandidates() {
+  [...planeCandidates.points, ...planeCandidates.lines].forEach(obj => {
+    if (obj.material && obj.userData.originalColor !== undefined) obj.material.color.setHex(obj.userData.originalColor);
+  });
+}
+
+function planePickHint() {
+  if (planePickMode === 'points') return `Pick 3 points (${Math.min(planeCandidates.points.length, 3)}/3).`;
+  if (planePickMode === 'lines') return `Pick 2 lines (${Math.min(planeCandidates.lines.length, 2)}/2).`;
+  if (planePickMode === 'linePoint') return 'Pick a line and a point.';
+  return 'Use Set Work Plane to choose a plane.';
+}
+
+function finishDefineWorkPlane(applied) {
+  restorePlaneCandidates();
+  definingPlane = false;
+  planePickMode = null;
+  planeCandidates = { points: [], lines: [] };
+  clearSelection();
+  document.getElementById('plane-hint').textContent = applied
+    ? 'Work plane updated.'
+    : 'Use Set Work Plane to choose a plane.';
+}
+
+function closePlaneMenu() {
+  const menu = document.getElementById('plane-dropdown');
+  if (!menu) return;
+  menu.classList.remove('show');
+  const host = document.getElementById('plane-menu');
+  if (host && menu.parentElement !== host) host.appendChild(menu);
+}
+
+function togglePlaneMenu() {
+  const menu = document.getElementById('plane-dropdown');
+  const opening = !menu.classList.contains('show');
+  closeMenus();
+  closePlaneMenu();
+  if (!opening) return;
+  document.body.appendChild(menu);
+  menu.classList.add('show');
+  const btn = document.getElementById('btn-plane');
+  const rect = btn.getBoundingClientRect();
+  const limit = window.innerHeight - 36;
+  menu.style.position = 'fixed';
+  menu.style.left = rect.left + 'px';
+  menu.style.width = rect.width + 'px';
+  menu.style.zIndex = '50';
+  menu.style.top = rect.bottom + 'px';
+  const height = menu.getBoundingClientRect().height;
+  if (rect.bottom + height > limit) menu.style.top = Math.max(40, rect.top - height) + 'px';
+}
+
+function setStandardWorkPlane(type) {
+  closePlaneMenu();
+  const normals = {
+    XY: new THREE.Vector3(0, 0, 1),
+    XZ: new THREE.Vector3(0, 1, 0),
+    YZ: new THREE.Vector3(1, 0, 0)
+  };
+  workPlane.setFromNormalAndCoplanarPoint(normals[type], new THREE.Vector3());
+  updateWorkPlaneVisual();
+  lookOntoWorkPlane();
+  restorePlaneCandidates();
+  definingPlane = false;
+  planePickMode = null;
+  planeCandidates = { points: [], lines: [] };
+  clearSelection();
+  document.getElementById('plane-hint').textContent = type + ' plane through the origin.';
+}
+
+function beginPlanePick(mode) {
+  closePlaneMenu();
+  restorePlaneCandidates();
+  definingPlane = true;
+  planePickMode = mode;
+  planeCandidates = { points: [], lines: [] };
+  clearSelection();
+  transformControls.detach();
+  document.getElementById('plane-hint').textContent = planePickHint();
+}
+
+function toggleSelect(obj) {
+  const idx = selected.indexOf(obj);
+  if (idx >= 0) selected.splice(idx, 1);
+  else selected.push(obj);
+  refreshStyleControls();
+}
+
+function clearSelection() {
+  selected = [];
+  clearHighlightedVertices();
+  refreshStyleControls();
+}
+
+function strokeResolution() {
+  return new THREE.Vector2(renderer.domElement.clientWidth, renderer.domElement.clientHeight);
+}
+
+function makeStrokeMaterial(color, opacity, pixels) {
+  return new THREE.LineMaterial({
+    color,
+    linewidth: pixels,
+    worldUnits: false,
+    transparent: true,
+    opacity,
+    depthWrite: opacity >= 0.999,
+    resolution: strokeResolution()
+  });
+}
+
+function makeStroke(vectors, material) {
+  const positions = [];
+  vectors.forEach(v => positions.push(v.x, v.y, v.z));
+  const geo = new THREE.LineGeometry();
+  geo.setPositions(positions);
+  const line = new THREE.Line2(geo, material);
+  line.renderOrder = 2;
+  return line;
+}
+
+function setStrokePositions(stroke, vectors) {
+  if (!stroke || vectors.length < 2) return;
+  const positions = [];
+  vectors.forEach(v => positions.push(v.x, v.y, v.z));
+  stroke.geometry.setPositions(positions);
+}
+
+function disposeStroke(stroke) {
+  if (!stroke) return;
+  scene.remove(stroke);
+  if (stroke.geometry) stroke.geometry.dispose();
+  if (stroke.material) stroke.material.dispose();
+}
+
+function sketchStrokes() {
+  return [
+    ...lines.map(l => l.line),
+    ...curves.map(c => c.spline),
+    ...polygons.map(p => p.line),
+    ...rectangles.map(r => r.line),
+    ...circles.map(c => c.line)
+  ];
+}
+
+function updateLineResolutions() {
+  const size = strokeResolution();
+  const visit = (obj) => {
+    if (obj && obj.material && obj.material.resolution) obj.material.resolution.copy(size);
+  };
+  sketchStrokes().forEach(visit);
+  visit(tempLine);
+  visit(previewLine);
+}
+
+function updateTempLine() {
+  disposeStroke(tempLine);
+  tempLine = null;
+  if (tempPoints.length < 2) return;
+  const style = activeDrawStyle();
+  const color = new THREE.Color(style.color);
+  tempLine = makeStroke(tempPoints.map(m => m.position), makeStrokeMaterial(color, style.opacity, style.pointSize));
+  scene.add(tempLine);
+}
+
+function updatePreviewStroke(vectors) {
+  disposeStroke(previewLine);
+  previewLine = null;
+  if (!vectors || vectors.length < 2) return;
+  previewLine = makeStroke(vectors, makeStrokeMaterial(PREVIEW_COLOR, 0.7, activeDrawStyle().pointSize));
+  scene.add(previewLine);
+}
+
+function updatePreviewLine(endPos) {
+  if (!endPos || tempPoints.length === 0) {
+    updatePreviewStroke(null);
+    return;
+  }
+  updatePreviewStroke([tempPoints[tempPoints.length - 1].position, endPos]);
+}
+
+function finishGeometry() {
+  disposeStroke(tempLine);
+  tempLine = null;
+  disposeStroke(previewLine);
+  previewLine = null;
+  if (tempPoints.length < 2) { tempPoints = []; return; }
+
+  const style = activeDrawStyle();
+  const color = new THREE.Color(style.color);
+  const styleData = {
+    originalColor: color.getHex(),
+    color: '#' + color.getHexString(),
+    opacity: style.opacity,
+    pointPixels: style.pointSize
+  };
+  tempPoints.forEach(pt => {
+    if (pt.userData && pt.userData.freeStanding === false) {
+      pt.userData.pointPixels = style.pointSize;
+      updatePointScale(pt, pointScaleMultiplier(pt));
+    }
+  });
+  if (currentTool === 'line') {
+    const line = makeStroke(tempPoints.map(m => m.position), makeStrokeMaterial(color, style.opacity, style.pointSize));
+    line.userData = { type: 'line', ...styleData, points: tempPoints.slice() };
+    scene.add(line);
+    lines.push({ line, points: tempPoints.slice() });
+  } else {
+    const curve = new THREE.CatmullRomCurve3(tempPoints.map(m => m.position.clone()));
+    const spline = makeStroke(curve.getPoints(120), makeStrokeMaterial(color, style.opacity, style.pointSize));
+    spline.userData = { type: 'spline', ...styleData, points: tempPoints.slice(), curve };
+    scene.add(spline);
+    curves.push({ spline, points: tempPoints.slice(), curve });
+  }
+  tempPoints = [];
+}
+
+function closedLoop(vectors) {
+  if (!vectors.length) return vectors;
+  const first = vectors[0];
+  const last = vectors[vectors.length - 1];
+  if (last !== first && last.distanceTo(first) < 1e-8) return vectors;
+  return vectors.concat([first]);
+}
+
+function hideConstructionPoint(pt) {
+  if (pt && pt.userData && pt.userData.freeStanding === false && !pt.userData.highlighted) pt.visible = false;
+}
+
+function cancelDraft() {
+  tempPoints.forEach(hideConstructionPoint);
+  tempPoints = [];
+  disposeStroke(tempLine);
+  tempLine = null;
+  disposeStroke(previewLine);
+  previewLine = null;
+  shapeDrag = null;
+}
+
+function polygonCloseLimit(startPos) {
+  // Snap size is the close tolerance. Keep at least a small cursor target
+  // so the start vertex can be clicked when the snap size is sub-pixel.
+  const clickable = worldPerPixel(startPos) * 12;
+  if (settings.snapSize > 0) return Math.max(settings.snapSize, clickable);
+  return clickable;
+}
+
+function polygonCanClose(raw, snapped) {
+  if (tempPoints.length < 3) return false;
+  const start = tempPoints[0].position;
+  const limit = polygonCloseLimit(start);
+  if (raw && raw.distanceTo(start) <= limit) return true;
+  return snapped.distanceTo(start) <= Math.max(limit * 0.5, 1e-8);
+}
+
+function pointAt(pos) {
+  let best = null;
+  let bestD = 1e-5;
+  for (const p of points) {
+    const d = p.mesh.position.distanceTo(pos);
+    if (d < bestD) { bestD = d; best = p.mesh; }
+  }
+  return best || createPoint(pos, false);
+}
+
+function styledStroke(type, vectors, pointList, extra = {}) {
+  const style = activeDrawStyle();
+  const color = new THREE.Color(style.color);
+  const styleData = {
+    originalColor: color.getHex(),
+    color: '#' + color.getHexString(),
+    opacity: style.opacity,
+    pointPixels: style.pointSize
+  };
+  pointList.forEach(pt => {
+    if (pt.userData && pt.userData.freeStanding === false) {
+      pt.userData.pointPixels = style.pointSize;
+      updatePointScale(pt, pointScaleMultiplier(pt));
+    }
+  });
+  const stroke = makeStroke(vectors, makeStrokeMaterial(color, style.opacity, style.pointSize));
+  stroke.userData = { type, ...styleData, points: pointList.slice(), ...extra };
+  scene.add(stroke);
+  return stroke;
+}
+
+function finishPolygon() {
+  disposeStroke(tempLine);
+  tempLine = null;
+  disposeStroke(previewLine);
+  previewLine = null;
+  if (tempPoints.length < 3) {
+    tempPoints.forEach(hideConstructionPoint);
+    tempPoints = [];
+    return;
+  }
+  const pts = tempPoints.slice();
+  tempPoints = [];
+  const line = styledStroke('polygon', closedLoop(pts.map(p => p.position)), pts);
+  polygons.push({ line, points: pts });
+  pts.forEach(hideConstructionPoint);
+}
+
+function rectangleCorners(a, b) {
+  const { origin, u, v } = workPlaneFrame();
+  const ra = a.clone().sub(origin);
+  const rb = b.clone().sub(origin);
+  const au = ra.dot(u);
+  const av = ra.dot(v);
+  const bu = rb.dot(u);
+  const bv = rb.dot(v);
+  const at = (su, sv) => origin.clone().addScaledVector(u, su).addScaledVector(v, sv);
+  return {
+    corners: [at(au, av), at(bu, av), at(bu, bv), at(au, bv)],
+    width: Math.abs(au - bu),
+    height: Math.abs(av - bv)
+  };
+}
+
+function commitRectangle(a, b) {
+  const rect = rectangleCorners(a, b);
+  if (rect.width < 1e-5 || rect.height < 1e-5) return;
+  const pts = rect.corners.map(pointAt);
+  const line = styledStroke('rectangle', closedLoop(pts.map(p => p.position)), pts);
+  rectangles.push({ line, points: pts });
+  pts.forEach(hideConstructionPoint);
+}
+
+function planeDistance(a, b) {
+  const normal = workPlane.normal.clone().normalize();
+  const delta = b.clone().sub(a);
+  delta.addScaledVector(normal, -delta.dot(normal));
+  return delta.length();
+}
+
+function circleSamples(center, radius, axisU, axisV) {
+  const curve = new THREE.EllipseCurve(0, 0, radius, radius, 0, Math.PI * 2, false, 0);
+  return curve.getPoints(64).map(p => center.clone().addScaledVector(axisU, p.x).addScaledVector(axisV, p.y));
+}
+
+function commitCircle(center, edge) {
+  const radius = planeDistance(center, edge);
+  if (radius < 1e-5) return;
+  const frame = workPlaneFrame();
+  const centerPt = pointAt(center);
+  const line = styledStroke('circle', circleSamples(center, radius, frame.u, frame.v), [centerPt], {
+    radius,
+    axisU: frame.u.clone(),
+    axisV: frame.v.clone()
+  });
+  circles.push({ line, points: [centerPt] });
+  hideConstructionPoint(centerPt);
+}
+
+function updateDependents() {
+  lines.forEach(l => {
+    if (l.points) setStrokePositions(l.line, l.points.map(p => p.position));
+  });
+  curves.forEach(c => {
+    if (c.curve && c.points) {
+      c.curve.points = c.points.map(p => p.position.clone());
+      setStrokePositions(c.spline, c.curve.getPoints(120));
+    }
+  });
+  polygons.forEach(p => {
+    if (p.points && p.points.length >= 2) setStrokePositions(p.line, closedLoop(p.points.map(pt => pt.position)));
+  });
+  rectangles.forEach(r => {
+    if (r.points && r.points.length >= 2) setStrokePositions(r.line, closedLoop(r.points.map(pt => pt.position)));
+  });
+  circles.forEach(c => {
+    const ud = c.line.userData;
+    const center = ud.points && ud.points[0];
+    if (!center || !ud.axisU || !ud.axisV) return;
+    setStrokePositions(c.line, circleSamples(center.position, ud.radius, ud.axisU, ud.axisV));
+  });
+}
+
+function getIntersection(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mouse = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+  raycaster.setFromCamera(mouse, camera);
+  const pt = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(workPlane, pt)) return pt;
+  return null;
+}
+
+function updateWorkPlaneVisual() {
+  if (workPlaneMesh) scene.remove(workPlaneMesh);
+  if (workPlaneGrid) scene.remove(workPlaneGrid);
+
+  const size = settings.numTics * settings.ticInterval * 2;
+  const geo = new THREE.PlaneGeometry(size, size);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xf0f0f0,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: WORK_PLANE_FILL_OPACITY,
+    depthWrite: false
+  });
+  workPlaneMesh = new THREE.Mesh(geo, mat);
+  workPlaneMesh.userData = { type: 'workplane', lockedStyle: true };
+  workPlaneMesh.renderOrder = 0;
+
+  const normal = workPlane.normal.clone().normalize();
+  const point = normal.clone().multiplyScalar(-workPlane.constant);
+  workPlaneMesh.position.copy(point);
+  workPlaneMesh.quaternion.copy(quaternionForWorkPlane(normal));
+  scene.add(workPlaneMesh);
+
+  workPlaneGrid = new THREE.GridHelper(size, settings.numTics * 2, 0x888888, 0xbbbbbb);
+  workPlaneGrid.material.transparent = true;
+  workPlaneGrid.material.opacity = 0.5;
+  workPlaneGrid.position.copy(workPlaneMesh.position);
+  workPlaneGrid.quaternion.copy(workPlaneMesh.quaternion);
+  workPlaneGrid.rotateX(Math.PI / 2);
+  workPlaneGrid.renderOrder = 0;
+  scene.add(workPlaneGrid);
+}
+
+function quaternionForWorkPlane(normal) {
+  const n = normal.clone().normalize();
+  const ref = new THREE.Vector3(0, 0, 1);
+  if (Math.abs(n.dot(ref)) > 0.9) ref.set(0, 1, 0);
+  const x = new THREE.Vector3().crossVectors(ref, n).normalize();
+  const y = new THREE.Vector3().crossVectors(n, x).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, n));
+}
+
+function placeOnWorkPlane(mesh) {
+  const normal = workPlane.normal.clone().normalize();
+  const anchor = orbitControls ? orbitControls.target.clone() : new THREE.Vector3();
+  const point = new THREE.Vector3();
+  workPlane.projectPoint(anchor, point);
+  mesh.quaternion.copy(quaternionForWorkPlane(normal));
+  // Sit on the plane. Depth bias and render order keep it behind sketch geometry.
+  mesh.position.copy(point);
+}
+
+function updateStatusBar(pos) {
+  if (pos) lastStatusPos.copy(pos);
+  const p = lastStatusPos;
+  const u = unitLabels[settings.units] || 'm';
+  document.getElementById('statusbar').textContent =
+    `Mouse: X: ${formatCoord(p.x)}  Y: ${formatCoord(p.y)}  Z: ${formatCoord(p.z)} ${u}`;
+}
+
+function createViewGizmo() {
+  viewGizmoRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  viewGizmoRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  viewGizmoRenderer.setSize(128, 128);
+  viewGizmoRenderer.setClearColor(0x000000, 0);
+  const host = document.getElementById('view-gizmo');
+  host.appendChild(viewGizmoRenderer.domElement);
+
+  viewGizmoScene = new THREE.Scene();
+  viewGizmoCamera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
+  viewGizmoCamera.position.set(0, 0, 5);
+  viewGizmoCamera.lookAt(0, 0, 0);
+
+  viewGizmoGroup = new THREE.Group();
+  viewGizmoScene.add(viewGizmoGroup);
+
+  const axes = [
+    { dir: new THREE.Vector3(1, 0, 0), color: '#e10600', label: 'X' },
+    { dir: new THREE.Vector3(0, 1, 0), color: '#1f9d32', label: 'Y' },
+    { dir: new THREE.Vector3(0, 0, 1), color: '#1d4ed8', label: 'Z' }
+  ];
+  axes.forEach(axis => {
+    const geo = new THREE.CylinderGeometry(0.045, 0.045, 1.9, 10);
+    const shaft = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: axis.color, depthTest: false }));
+    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.dir);
+    shaft.raycast = function () {};
+    viewGizmoGroup.add(shaft);
+    addViewEnd(axis.dir, axis.color, axis.label, 0.9);
+    addViewEnd(axis.dir.clone().negate(), axis.color, '', 0.52);
+  });
+
+  const el = viewGizmoRenderer.domElement;
+  el.addEventListener('pointerdown', onViewGizmoPointer);
+  el.addEventListener('pointermove', onViewGizmoMove);
+  el.addEventListener('pointerleave', () => { viewGizmoHover = null; });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+function addViewEnd(dir, color, label, scale) {
+  const n = dir.clone().normalize();
+  const sprite = makeAxisSprite(label, color);
+  sprite.position.copy(n).multiplyScalar(1.15);
+  sprite.userData.baseScale = scale;
+  sprite.scale.setScalar(scale);
+  sprite.raycast = function () {};
+  viewGizmoGroup.add(sprite);
+
+  const hit = new THREE.Mesh(
+    new THREE.SphereGeometry(Math.max(scale * 0.55, 0.34), 10, 8),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false })
+  );
+  hit.position.copy(sprite.position);
+  hit.userData.viewDir = n;
+  hit.userData.sprite = sprite;
+  hit.userData.pickRadius = Math.max(scale * 0.55, 0.34);
+  viewGizmoGroup.add(hit);
+  viewPickables.push(hit);
+}
+
+function makeAxisSprite(label, color) {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  if (label) {
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 68px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, size / 2, size / 2 + 3);
+  }
+  const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.renderOrder = 1;
+  return sprite;
+}
+
+function pickViewAxis(e) {
+  viewGizmoGroup.quaternion.copy(camera.quaternion).invert();
+  viewGizmoGroup.updateMatrixWorld(true);
+  viewGizmoCamera.updateMatrixWorld(true);
+  const rect = viewGizmoRenderer.domElement.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  let best = null;
+  let bestScore = Infinity;
+  for (const obj of viewPickables) {
+    obj.getWorldPosition(_hitPos);
+    _hitPos.project(viewGizmoCamera);
+    const dist = Math.hypot(_hitPos.x - x, _hitPos.y - y);
+    const ndcRadius = (obj.userData.pickRadius || 0.4) / 2;
+    if (dist > ndcRadius) continue;
+    // Smaller NDC z is closer to the camera, so the facing axis wins ties.
+    const score = _hitPos.z * 8 + dist;
+    if (score < bestScore) {
+      bestScore = score;
+      best = obj;
+    }
+  }
+  return best;
+}
+
+function onViewGizmoPointer(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const hit = pickViewAxis(e);
+  if (hit && hit.userData.viewDir) animateToView(hit.userData.viewDir);
+}
+
+function onViewGizmoMove(e) {
+  const hit = pickViewAxis(e);
+  viewGizmoHover = hit ? hit.userData.sprite : null;
+}
+
+function updateViewGizmoSprites() {
+  const target = orbitControls ? orbitControls.target : new THREE.Vector3();
+  _toCam.copy(camera.position).sub(target);
+  if (_toCam.lengthSq() < 1e-8) _toCam.set(0, 0, 1);
+  else _toCam.normalize();
+  for (const sprite of viewPickables) {
+    const facing = sprite.userData.viewDir.dot(_toCam);
+    const hot = sprite === viewGizmoHover;
+    sprite.scale.setScalar(sprite.userData.baseScale * (hot ? 1.18 : 1));
+    const fade = 0.28 + 0.72 * (facing * 0.5 + 0.5);
+    sprite.material.opacity = hot ? 1 : THREE.MathUtils.clamp(fade, 0.35, 1);
+  }
+}
+
+function onPointerMove(e) {
+  const raw = getIntersection(e.clientX, e.clientY);
+  let snapped = raw;
+  if (raw) {
+    snapped = snapToGrid(raw);
+    updateStatusBar(snapped);
+  }
+
+  if (hoveredPoint && hoveredPoint !== snapTarget) restorePointAppearance(hoveredPoint);
+  if (snapTarget && snapTarget !== hoveredPoint) restorePointAppearance(snapTarget);
+  hoveredPoint = null;
+  snapTarget = null;
+
+  if (!snapped) {
+    updatePreviewStroke(null);
+    return;
+  }
+
+  const hover = findSnapPoint(snapped, 2, currentTool === 'polygon' ? draftPointSet() : null);
+  if (hover && hover.visible) {
+    hoveredPoint = hover;
+    if (!selected.includes(hover) && !hover.userData.highlighted) {
+      hover.material.color.setHex(HOVER_COLOR);
+      updatePointScale(hover, 1.25);
+    }
+  }
+
+  if (shapeDrag && shapeDrag.tool === currentTool) {
+    let end = snapped.clone();
+    const near = findSnapPoint(end, settings.snapSize > 0 ? settings.snapSize : 0);
+    if (near) end = near.position.clone();
+    if (shapeDrag.tool === 'rectangle') {
+      const rect = rectangleCorners(shapeDrag.origin, end);
+      updatePreviewStroke(rect.width > 1e-8 || rect.height > 1e-8 ? closedLoop(rect.corners) : null);
+    } else {
+      const radius = planeDistance(shapeDrag.origin, end);
+      const frame = workPlaneFrame();
+      updatePreviewStroke(radius > 1e-6 ? circleSamples(shapeDrag.origin, radius, frame.u, frame.v) : null);
+    }
+    if (near) {
+      snapTarget = near;
+      near.material.color.setHex(SNAP_COLOR);
+      updatePointScale(near, 1.4);
+    }
+    return;
+  }
+
+  const chainTool = currentTool === 'line' || currentTool === 'spline' || currentTool === 'polygon';
+  const closing = currentTool === 'polygon' && polygonCanClose(raw, snapped);
+  if (closing) {
+    const start = tempPoints[0];
+    snapTarget = start;
+    start.material.color.setHex(SNAP_COLOR);
+    updatePointScale(start, 1.4);
+    updatePreviewLine(start.position.clone());
+    return;
+  }
+
+  if ((chainTool || currentTool === 'rectangle' || currentTool === 'circle') && hover) {
+    snapTarget = hover;
+    hover.material.color.setHex(SNAP_COLOR);
+    updatePointScale(hover, 1.4);
+  }
+
+  if (chainTool && tempPoints.length > 0) {
+    const previewPos = hover ? hover.position.clone() : snapped;
+    updatePreviewLine(previewPos);
+  } else {
+    updatePreviewLine(null);
+  }
+}
+
+function onKeyDown(e) {
+  if (e.key === 'Escape') closeMenus();
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.key === 't' || e.key === 'T') transformControls.setMode('translate');
+  if (e.key === 'r' || e.key === 'R') transformControls.setMode('rotate');
+  if (e.key === 's' || e.key === 'S') transformControls.setMode('scale');
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    selected.forEach(obj => {
+      scene.remove(obj);
+      if (obj.userData.type === 'point') points = points.filter(p => p.mesh !== obj);
+      else if (obj.userData.type === 'line') lines = lines.filter(l => l.line !== obj);
+      else if (obj.userData.type === 'spline') curves = curves.filter(c => c.spline !== obj);
+      else if (obj.userData.type === 'polygon') polygons = polygons.filter(p => p.line !== obj);
+      else if (obj.userData.type === 'rectangle') rectangles = rectangles.filter(r => r.line !== obj);
+      else if (obj.userData.type === 'circle') circles = circles.filter(c => c.line !== obj);
+      else if (obj.userData.type === 'image') images = images.filter(img => img !== obj);
+    });
+    clearSelection();
+    transformControls.detach();
+  }
+  if (e.key === 'Escape') {
+    clearSelection();
+    transformControls.detach();
+    if (definingPlane) finishDefineWorkPlane();
+    if (currentTool === 'polygon' || currentTool === 'rectangle' || currentTool === 'circle') cancelDraft();
+    else updatePreviewLine(null);
+  }
+}
+
+function setTool(tool) {
+  currentTool = tool;
+  document.querySelectorAll('#sidebar button').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('btn-' + tool);
+  if (btn) btn.classList.add('active');
+  cancelDraft();
+  if (definingPlane) finishDefineWorkPlane();
+}
+
+function closeMenus() {
+  document.getElementById('file-dropdown').classList.remove('show');
+  document.getElementById('view-dropdown').classList.remove('show');
+  document.getElementById('info-dropdown').classList.remove('show');
+  document.getElementById('about-dropdown').classList.remove('show');
+}
+
+function toggleInfoMenu() {
+  const el = document.getElementById('info-dropdown');
+  const open = el.classList.contains('show');
+  closeMenus();
+  if (!open) el.classList.add('show');
+}
+
+function toggleAbout() {
+  document.getElementById('about-dropdown').classList.toggle('show');
+}
+
+function toggleHelp() {
+  closeMenus();
+  document.getElementById('help-dialog').classList.toggle('show');
+}
+
+function bindHelpDialog() {
+  const dialog = document.getElementById('help-dialog');
+  const header = dialog.querySelector('header');
+  let drag = null;
+  header.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const rect = dialog.getBoundingClientRect();
+    drag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top, pointerId: e.pointerId };
+    try { header.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  header.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    dialog.style.left = (e.clientX - drag.dx) + 'px';
+    dialog.style.top = (e.clientY - drag.dy) + 'px';
+  });
+  const endDrag = () => { drag = null; };
+  header.addEventListener('pointerup', endDrag);
+  header.addEventListener('pointercancel', endDrag);
+}
+
+function toggleFileMenu() {
+  const el = document.getElementById('file-dropdown');
+  const open = el.classList.contains('show');
+  closeMenus();
+  if (!open) el.classList.add('show');
+}
+
+function toggleViewMenu() {
+  const el = document.getElementById('view-dropdown');
+  const open = el.classList.contains('show');
+  closeMenus();
+  if (!open) el.classList.add('show');
+}
+
+function handleCSV(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    ev.target.result.split(/\r?\n/).forEach(line => {
+      const parts = line.trim().split(/[,\s]+/).map(Number);
+      if (parts.length >= 3 && !isNaN(parts[0])) createPoint(new THREE.Vector3(parts[0], parts[1], parts[2]), true);
+    });
+  };
+  reader.readAsText(file);
+}
+
+function centerline(obj, sampled) {
+  const pts = sampled
+    ? obj.userData.curve.getPoints(120)
+    : (obj.userData.points || []).map(p => p.position.clone());
+  if (pts.length < 2) return null;
+  const color = obj.material && obj.material.color ? obj.material.color.clone() : new THREE.Color(obj.userData.originalColor || BLUE);
+  return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color }));
+}
+
+function closedCenterline(obj) {
+  let pts;
+  if (obj.userData.type === 'circle') {
+    const center = obj.userData.points && obj.userData.points[0];
+    if (!center) return null;
+    pts = circleSamples(center.position, obj.userData.radius, obj.userData.axisU, obj.userData.axisV);
+  } else {
+    pts = (obj.userData.points || []).map(p => p.position.clone());
+    if (pts.length >= 2) pts.push(pts[0].clone());
+  }
+  if (!pts || pts.length < 2) return null;
+  const color = obj.material && obj.material.color ? obj.material.color.clone() : new THREE.Color(obj.userData.originalColor || BLUE);
+  return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color }));
+}
+
+function exportGLTF() {
+  const exportGroup = new THREE.Group();
+  lines.forEach(l => {
+    const line = centerline(l.line, false);
+    if (line) exportGroup.add(line);
+  });
+  curves.forEach(c => {
+    const spline = centerline(c.spline, true);
+    if (spline) exportGroup.add(spline);
+  });
+  [...polygons, ...rectangles, ...circles].forEach(entry => {
+    const shape = closedCenterline(entry.line);
+    if (shape) exportGroup.add(shape);
+  });
+  images.forEach(img => exportGroup.add(img.clone()));
+
+  const exporter = new THREE.GLTFExporter();
+  exporter.parse(exportGroup, gltf => {
+    const blob = new Blob([JSON.stringify(gltf)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'sketch.gltf';
+    a.click();
+  }, { binary: false });
+}
+
+const DXF_INT_CODES = new Set([62, 66, 70, 90]);
+
+function dxfNumber(value) {
+  const n = Number(value);
+  return isFinite(n) ? n.toFixed(6) : '0.000000';
+}
+
+function dxfRecord(code, value) {
+  const formatted = typeof value === 'number' && DXF_INT_CODES.has(code)
+    ? String(Math.round(value))
+    : (typeof value === 'number' ? dxfNumber(value) : String(value));
+  return String(code).padStart(3, ' ') + '\r\n' + formatted;
+}
+
+function dxfScale() {
+  const factor = getUnitFactor();
+  return factor > 0 ? 1 / factor : 1;
+}
+
+function dxfInsunits() {
+  return { in: 1, ft: 2, mm: 4, cm: 5, m: 6 }[settings.units] || 6;
+}
+
+function dxfArbitraryAxis(normal) {
+  const n = normal.clone().normalize();
+  const ax = new THREE.Vector3();
+  if (Math.abs(n.x) < 1 / 64 && Math.abs(n.y) < 1 / 64) ax.crossVectors(new THREE.Vector3(0, 1, 0), n);
+  else ax.crossVectors(new THREE.Vector3(0, 0, 1), n);
+  ax.normalize();
+  const ay = new THREE.Vector3().crossVectors(n, ax).normalize();
+  return { ax, ay, az: n };
+}
+
+function dxfToOcs(point, axis) {
+  return new THREE.Vector3(point.dot(axis.ax), point.dot(axis.ay), point.dot(axis.az));
+}
+
+function dxfPositions(pointList) {
+  return (pointList || []).map(p => p.position.clone());
+}
+
+function buildDXF() {
+  const scale = dxfScale();
+  const records = [];
+  const add = (code, value) => records.push(dxfRecord(code, value));
+  const xyz = (xCode, point) => {
+    add(xCode, point.x * scale);
+    add(xCode + 10, point.y * scale);
+    add(xCode + 20, point.z * scale);
+  };
+
+  const layers = ['0', 'Point', 'Line', 'Spline', 'Polygon', 'Rectangle', 'Circle'];
+  add(0, 'SECTION');
+  add(2, 'HEADER');
+  add(9, '$ACADVER');
+  add(1, 'AC1009');
+  add(9, '$INSUNITS');
+  add(70, dxfInsunits());
+  add(0, 'ENDSEC');
+  add(0, 'SECTION');
+  add(2, 'TABLES');
+  add(0, 'TABLE');
+  add(2, 'LAYER');
+  add(70, layers.length);
+  layers.forEach(name => {
+    add(0, 'LAYER');
+    add(2, name);
+    add(70, 0);
+    add(62, 7);
+    add(6, 'CONTINUOUS');
+  });
+  add(0, 'ENDTAB');
+  add(0, 'ENDSEC');
+  add(0, 'SECTION');
+  add(2, 'ENTITIES');
+
+  const pushPoint = (point, layer) => {
+    add(0, 'POINT');
+    add(8, layer);
+    xyz(10, point);
+  };
+  const pushLine = (a, b, layer) => {
+    add(0, 'LINE');
+    add(8, layer);
+    xyz(10, a);
+    xyz(11, b);
+  };
+  const pushPolyline = (vertices, closed, layer) => {
+    const pts = vertices.filter((p, i) => i === 0 || p.distanceTo(vertices[i - 1]) > 1e-8);
+    if (closed && pts.length > 1 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-8) pts.pop();
+    if (pts.length < 2 || (closed && pts.length < 3)) return;
+    add(0, 'POLYLINE');
+    add(8, layer);
+    add(66, 1);
+    add(70, closed ? 9 : 8);
+    add(10, 0);
+    add(20, 0);
+    add(30, 0);
+    pts.forEach(p => {
+      add(0, 'VERTEX');
+      add(8, layer);
+      xyz(10, p);
+      add(70, 32);
+    });
+    add(0, 'SEQEND');
+    add(8, layer);
+  };
+  const pushCircle = (center, radius, normal) => {
+    const axis = dxfArbitraryAxis(normal);
+    const ocs = dxfToOcs(center, axis);
+    add(0, 'CIRCLE');
+    add(8, 'Circle');
+    xyz(10, ocs);
+    add(40, radius * scale);
+    add(210, axis.az.x);
+    add(220, axis.az.y);
+    add(230, axis.az.z);
+  };
+
+  points.forEach(p => {
+    if (p.freeStanding && p.mesh) pushPoint(p.mesh.position, 'Point');
+  });
+  lines.forEach(entry => {
+    const verts = dxfPositions(entry.points);
+    if (verts.length < 2) return;
+    if (verts.length === 2) pushLine(verts[0], verts[1], 'Line');
+    else pushPolyline(verts, false, 'Line');
+  });
+  curves.forEach(entry => {
+    if (!entry.curve || !entry.points || entry.points.length < 2) return;
+    entry.curve.points = entry.points.map(p => p.position.clone());
+    pushPolyline(entry.curve.getPoints(120), false, 'Spline');
+  });
+  polygons.forEach(entry => pushPolyline(dxfPositions(entry.points), true, 'Polygon'));
+  rectangles.forEach(entry => pushPolyline(dxfPositions(entry.points), true, 'Rectangle'));
+  circles.forEach(entry => {
+    const data = entry.line.userData;
+    const center = data.points && data.points[0];
+    if (!center || !data.axisU || !data.axisV || !(data.radius > 0)) return;
+    const normal = new THREE.Vector3().crossVectors(data.axisU, data.axisV);
+    if (normal.lengthSq() < 1e-12) return;
+    pushCircle(center.position, data.radius, normal.normalize());
+  });
+
+  add(0, 'ENDSEC');
+  add(0, 'EOF');
+  return records.join('\r\n') + '\r\n';
+}
+
+function exportDXF() {
+  const blob = new Blob([buildDXF()], { type: 'application/dxf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'sketch.dxf';
+  a.click();
+}
+
+function metersPerDxfUnit(code) {
+  const known = { 1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1 };
+  return known[code] || getUnitFactor();
+}
+
+function dxfFromOcs(ocs, axis) {
+  return axis.ax.clone().multiplyScalar(ocs.x)
+    .add(axis.ay.clone().multiplyScalar(ocs.y))
+    .add(axis.az.clone().multiplyScalar(ocs.z));
+}
+
+function parseDxf(text) {
+  const rows = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+  while (rows.length && rows[rows.length - 1] === '') rows.pop();
+  const pairs = [];
+  for (let i = 0; i + 1 < rows.length; i += 2) {
+    const code = parseInt(rows[i].trim(), 10);
+    if (!isFinite(code)) continue;
+    pairs.push([code, rows[i + 1].trim()]);
+  }
+
+  let section = null;
+  let pendingSection = false;
+  let headerName = null;
+  let insunits = null;
+  const entities = [];
+  let ent = null;
+  let polyline = null;
+
+  const codeNum = (item, code) => {
+    const values = item.codes[code];
+    if (!values || !values.length) return 0;
+    const n = parseFloat(values[0]);
+    return isFinite(n) ? n : 0;
+  };
+  const endEntity = () => {
+    if (!ent || section !== 'ENTITIES') { ent = null; return; }
+    if (ent.type === 'POLYLINE') {
+      polyline = {
+        type: 'POLYLINE',
+        layer: (ent.codes[8] && ent.codes[8][0]) || '0',
+        flag: parseInt((ent.codes[70] && ent.codes[70][0]) || '0', 10) || 0,
+        vertices: []
+      };
+    } else if (ent.type === 'VERTEX' && polyline) {
+      polyline.vertices.push(new THREE.Vector3(codeNum(ent, 10), codeNum(ent, 20), codeNum(ent, 30)));
+    } else if (ent.type === 'SEQEND') {
+      if (polyline) entities.push(polyline);
+      polyline = null;
+    } else if (ent.type === 'POINT' || ent.type === 'LINE' || ent.type === 'CIRCLE') {
+      ent.layer = (ent.codes[8] && ent.codes[8][0]) || '0';
+      entities.push(ent);
+    }
+    ent = null;
+  };
+
+  for (const [code, value] of pairs) {
+    if (code === 0) {
+      endEntity();
+      if (value === 'SECTION') { pendingSection = true; continue; }
+      if (value === 'ENDSEC') { pendingSection = false; section = null; continue; }
+      if (value === 'EOF') break;
+      if (section === 'ENTITIES') ent = { type: value, codes: {} };
+      continue;
+    }
+    if (pendingSection && code === 2) { section = value; pendingSection = false; continue; }
+    if (section === 'HEADER' && code === 9) { headerName = value; continue; }
+    if (section === 'HEADER' && headerName === '$INSUNITS' && code === 70) {
+      insunits = parseInt(value, 10);
+      continue;
+    }
+    if (ent) {
+      if (!ent.codes[code]) ent.codes[code] = [];
+      ent.codes[code].push(value);
+    }
+  }
+  endEntity();
+  if (polyline) entities.push(polyline);
+  return { insunits, entities };
+}
+
+function addImportedVertices(type, vertices) {
+  if (vertices.length < 2 || ((type === 'polygon' || type === 'rectangle') && vertices.length < 3)) return;
+  const pts = vertices.map(v => createPoint(v, false));
+  const positions = pts.map(p => p.position);
+  const stroke = styledStroke(type, (type === 'polygon' || type === 'rectangle') ? closedLoop(positions) : positions, pts);
+  pts.forEach(hideConstructionPoint);
+  if (type === 'line') lines.push({ line: stroke, points: pts });
+  else if (type === 'polygon') polygons.push({ line: stroke, points: pts });
+  else if (type === 'rectangle') rectangles.push({ line: stroke, points: pts });
+}
+
+function addImportedCircle(center, radius, normal) {
+  if (!(radius > 1e-8)) return;
+  const n = normal.clone();
+  if (n.lengthSq() < 1e-12) n.set(0, 0, 1);
+  const axis = dxfArbitraryAxis(n);
+  const centerPt = createPoint(center, false);
+  const stroke = styledStroke('circle', circleSamples(center, radius, axis.ax, axis.ay), [centerPt], {
+    radius,
+    axisU: axis.ax.clone(),
+    axisV: axis.ay.clone()
+  });
+  circles.push({ line: stroke, points: [centerPt] });
+  hideConstructionPoint(centerPt);
+}
+
+function importDxfEntity(ent, toMeters) {
+  const num = (code) => {
+    const values = ent.codes && ent.codes[code];
+    if (!values || !values.length) return null;
+    const n = parseFloat(values[0]);
+    return isFinite(n) ? n : null;
+  };
+  const scaled = (x, y, z) => new THREE.Vector3(x, y, z).multiplyScalar(toMeters);
+  if (ent.type === 'POINT') {
+    createPoint(scaled(num(10) || 0, num(20) || 0, num(30) || 0), true);
+    return;
+  }
+  if (ent.type === 'LINE') {
+    const a = scaled(num(10) || 0, num(20) || 0, num(30) || 0);
+    const b = scaled(num(11) || 0, num(21) || 0, num(31) || 0);
+    if (a.distanceTo(b) > 1e-8) addImportedVertices('line', [a, b]);
+    return;
+  }
+  if (ent.type === 'CIRCLE') {
+    const radius = (num(40) || 0) * toMeters;
+    let extrusion = new THREE.Vector3(num(210) || 0, num(220) || 0, num(230) || 0);
+    if (ent.codes[210] === undefined && ent.codes[220] === undefined && ent.codes[230] === undefined) extrusion.set(0, 0, 1);
+    if (extrusion.lengthSq() < 1e-12) extrusion.set(0, 0, 1);
+    const axis = dxfArbitraryAxis(extrusion);
+    const ocs = new THREE.Vector3(num(10) || 0, num(20) || 0, num(30) || 0);
+    addImportedCircle(dxfFromOcs(ocs, axis).multiplyScalar(toMeters), radius, axis.az);
+    return;
+  }
+  if (ent.type === 'POLYLINE') {
+    if (ent.flag & 16 || ent.flag & 32) return;
+    let verts = ent.vertices.map(v => v.clone().multiplyScalar(toMeters));
+    if (verts.length > 1 && verts[0].distanceTo(verts[verts.length - 1]) < 1e-8) verts = verts.slice(0, -1);
+    const closed = (ent.flag & 1) === 1;
+    const layer = String(ent.layer || '').toLowerCase();
+    if (closed && verts.length >= 3) addImportedVertices(layer === 'rectangle' ? 'rectangle' : 'polygon', verts);
+    else if (!closed && layer === 'spline' && verts.length >= 2) {
+      const pts = verts.map(v => createPoint(v, false));
+      const curve = new THREE.CatmullRomCurve3(pts.map(p => p.position.clone()));
+      const stroke = styledStroke('spline', pts.map(p => p.position), pts, { curve });
+      curves.push({ spline: stroke, points: pts, curve });
+      pts.forEach(hideConstructionPoint);
+    } else if (!closed) addImportedVertices('line', verts);
+  }
+}
+
+function importDXF(text) {
+  const parsed = parseDxf(text);
+  const toMeters = metersPerDxfUnit(parsed.insunits);
+  parsed.entities.forEach(ent => importDxfEntity(ent, toMeters));
+}
+
+function handleDXF(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => importDXF(String(ev.target.result || ''));
+  reader.readAsText(file);
+}
+
+function handleImage(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  new THREE.TextureLoader().load(url, tex => {
+    const aspect = tex.image.width / tex.image.height;
+    const h = 16;
+    const opacity = activeDrawStyle().opacity;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(h * aspect, h),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        color: 0xffffff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: 4,
+        polygonOffsetUnits: 4
+      })
+    );
+    mesh.renderOrder = 1;
+    mesh.userData = { type: 'image', originalColor: 0xffffff, color: '#ffffff', opacity };
+    placeOnWorkPlane(mesh);
+    scene.add(mesh);
+    images.push(mesh);
+  });
+}
+
+function onResize() {
+  if (camera.isOrthographicCamera) setOrthoFrustum(camera, camera.top - camera.bottom);
+  else {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  }
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  updateLineResolutions();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (viewTween) stepViewTween(dt);
+  else if (orbitControls) orbitControls.update();
+
+  points.forEach(p => {
+    if (p.mesh.visible) updatePointScale(p.mesh, pointScaleMultiplier(p.mesh));
+  });
+
+  viewGizmoGroup.quaternion.copy(camera.quaternion).invert();
+  viewGizmoGroup.updateMatrixWorld(true);
+  updateViewGizmoSprites();
+  viewGizmoRenderer.render(viewGizmoScene, viewGizmoCamera);
+  renderer.render(scene, camera);
+}
+
+init();
+</script>
+</body>
+</html>
